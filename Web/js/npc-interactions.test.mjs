@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chooseDialogueLine, DEFAULT_DIALOGUE_LINES, findTalkTarget } from './npc-interactions.js';
+import {
+  chooseDialogueLine,
+  chooseDialogueScript,
+  DEFAULT_DIALOGUE_LINES,
+  DEFAULT_DIALOGUE_SCRIPTS,
+  findTalkTarget,
+  getDialogueNode,
+  resolveDialogueChoice,
+  validateDialogueScripts
+} from './npc-interactions.js';
 
 const pedestrian = (x, z, overrides = {}) => ({ x, z, placed: true, ...overrides });
 const EXPANDED_DIALOGUE_LINES = Object.freeze([
@@ -100,4 +109,52 @@ test('each newly added dialogue suggestion is present and deterministically sele
     const sample = (index + 0.5) / DEFAULT_DIALOGUE_LINES.length;
     assert.equal(chooseDialogueLine(undefined, null, () => sample), line);
   }
+});
+
+test('default branching dialogue scripts pass schema and graph validation', () => {
+  assert.deepEqual(validateDialogueScripts(DEFAULT_DIALOGUE_SCRIPTS), { valid: true, errors: [] });
+});
+
+test('chooseDialogueScript selects predictably and avoids the previous script', () => {
+  assert.equal(chooseDialogueScript(DEFAULT_DIALOGUE_SCRIPTS, null, () => 0).id, 'campus-walk');
+  assert.equal(chooseDialogueScript(DEFAULT_DIALOGUE_SCRIPTS, 'campus-walk', () => 0).id, 'coffee-stop');
+  assert.equal(chooseDialogueScript(DEFAULT_DIALOGUE_SCRIPTS, 'river-path', () => 0.99).id, 'coffee-stop');
+  assert.equal(chooseDialogueScript([], null, () => 0), null);
+  assert.equal(chooseDialogueScript([DEFAULT_DIALOGUE_SCRIPTS[0]], 'campus-walk', () => 0).id, 'campus-walk');
+});
+
+test('getDialogueNode returns the start node by default and null for an unknown node', () => {
+  const script = DEFAULT_DIALOGUE_SCRIPTS[0];
+  assert.equal(getDialogueNode(script), script.nodes.greeting);
+  assert.equal(getDialogueNode(script, 'unknown'), null);
+});
+
+test('resolveDialogueChoice follows branches, handles end choices, and rejects invalid indexes', () => {
+  const script = DEFAULT_DIALOGUE_SCRIPTS[0];
+  const branch = resolveDialogueChoice(script, 'greeting', 0);
+  assert.equal(branch.type, 'node');
+  assert.equal(branch.nodeId, 'destination');
+  assert.equal(branch.node, script.nodes.destination);
+  assert.deepEqual(resolveDialogueChoice(script, 'greeting', 2), { type: 'end' });
+  assert.equal(resolveDialogueChoice(script, 'greeting', -1), null);
+  assert.equal(resolveDialogueChoice(script, 'greeting', 3), null);
+  assert.equal(resolveDialogueChoice(script, 'greeting', 1.5), null);
+  assert.equal(resolveDialogueChoice(script, 'farewell', 0), null);
+});
+
+test('validateDialogueScripts reports duplicate ids, missing nodes, oversized choices, and cycles', () => {
+  const duplicate = { id: 'duplicate', start: 'end', nodes: { end: { npc: 'Bye.', choices: [], end: true } } };
+  const broken = [
+    duplicate,
+    duplicate,
+    { id: 'dangling', start: 'start', nodes: { start: { npc: 'Hello.', choices: [{ text: 'Go', next: 'missing' }] } } },
+    { id: 'too-many', start: 'start', nodes: { start: { npc: 'Hello.', choices: Array.from({ length: 5 }, (_, i) => ({ text: `Choice ${i}`, end: true })) } } },
+    { id: 'loop', start: 'loop', nodes: { loop: { npc: 'Again?', choices: [{ text: 'Again.', next: 'loop' }] } } }
+  ];
+  const result = validateDialogueScripts(broken);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some((error) => error.includes('Duplicate dialogue script id: duplicate')));
+  assert.ok(result.errors.some((error) => error.includes('points to missing node missing')));
+  assert.ok(result.errors.some((error) => error.includes('more than four choices')));
+  assert.ok(result.errors.some((error) => error.includes('contains a cycle at node loop')));
 });

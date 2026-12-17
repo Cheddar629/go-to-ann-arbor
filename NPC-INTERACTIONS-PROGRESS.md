@@ -92,6 +92,24 @@ node --experimental-default-type=module --test Web/js/npc-interactions.test.mjs
 
 Result: syntax check passed; **10 tests passed, 0 failed**.
 
+## 2026-12-17 — Branching dialogue schema and helpers
+
+### Completed
+
+- Added `DEFAULT_DIALOGUE_SCRIPTS` with three short authored conversations using the existing generic lines as openings and replies. Each node contains an NPC line and up to four response choices; choices lead to another node or end the conversation.
+- Added pure helpers to select a script without repeating the previous script where alternatives exist, retrieve a node, resolve a choice, and validate script IDs, nodes, choices, references, reachability, endings, and cycles.
+- Kept the current flat line pool and runtime flow unchanged; the new scripts are not yet connected to the dialogue panel.
+- Added tests for selection, script/node lookup, branch/end/invalid choice resolution, valid default graphs, and invalid graph data.
+
+### Verification
+
+```sh
+sh Assets/Tools/check-js.sh Web/js/npc-interactions.js
+node --experimental-default-type=module --test Web/js/npc-interactions.test.mjs
+```
+
+Result: syntax check passed; **15 tests passed, 0 failed**.
+
 ### Remaining work
 
 Add the screen-positioned overhead dialogue marker, then verify the finished flow in-game, including the panel's small-screen placement and the existing get-in action when no talk target is available.

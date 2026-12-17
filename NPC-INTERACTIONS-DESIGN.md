@@ -15,11 +15,12 @@ Use the existing contextual action for the first version: **F** on keyboard, **X
 
 ## Code and UI
 
-- **`Web/js/npc-interactions.js`** — Own target selection, interaction state, and choosing a dialogue line. Update it with the player's position/heading, active camera, and pedestrian system. Project the selected pedestrian's world position to screen space to place the marker; show at most one marker at a time.
-- **`Web/js/pedestrian-system.js`** — Reuse its existing crowd and add a small public API to pause/face/resume a pedestrian. Keep movement-state changes inside this system rather than having the interaction module edit pedestrian internals.
-- **`Web/js/main.js`** — Create and update the interaction system, route the existing contextual action to it when a target is available, and refresh the controls hint. Preserve the current get-in behavior when there is no talk target.
-- **`Web/index.html` and `Web/css/style.css`** — Add an initially hidden, accessible dialogue panel and style it to match the HUD. The panel should show the speaker and one short line, with a clear continue/close affordance. Set dialogue text as text, not HTML.
-- **Dialogue content** — Keep a small set of generic lines in the module for the prototype. If the content grows, move it to a data file under `Web/data/`; `Assets/Tools/` is only needed if that data must be generated from source material.
+- **`Web/js/npc-interactions.js`** — Provides pure target-selection and dialogue-selection helpers. Its current dialogue content is a flat line pool; the branching extension will add authored script data and node/choice helpers here.
+- **`Web/js/npc-interaction-runtime.js`** — Owns the active conversation state and coordinates start, response selection, and end. Keep this state separate from pedestrian movement internals.
+- **`Web/js/pedestrian-system.js`** — Provides the public API to pause, face, and resume a pedestrian. Keep movement-state changes inside this system rather than having the interaction module edit pedestrian internals.
+- **`Web/js/main.js`** — Updates target/runtime state and routes keyboard, controller, and touch actions. Preserve the current get-in behavior when there is no talk target.
+- **`Web/index.html` and `Web/css/style.css`** — Provide the initially hidden, accessible HUD dialogue panel. For branching conversations, extend it to show the NPC's current line and the available response buttons. Set dialogue text as text, not HTML.
+- **Dialogue content** — The current prototype uses a small flat pool of generic lines. Branching conversations will use small authored script graphs; move them under `Web/data/` only if the content grows enough to warrant a separate data file. `Assets/Tools/` is only needed if that data must be generated from source material.
 
 ### Dialogue expansion plan
 
@@ -31,6 +32,58 @@ For the next dialogue-content increment:
 4. Run the JavaScript syntax check and NPC interaction tests, then record the change in `NPC-INTERACTIONS-PROGRESS.md`.
 
 Keep the current flat string array for this increment; it requires no `main.js`, pedestrian-system, or dialogue-panel changes. If lines later need to vary by location, weather, or character identity, switch to grouped dialogue data, potentially in `Web/data/`.
+
+## Branching conversation extension plan
+
+### Goal and scope
+
+Replace the one-line exchange with a short, authored conversation in which a player response selects the NPC's next line. Keep conversations brief and generic for the existing procedural pedestrians. Do not add persistent NPC identities, quests, generated replies, or saved dialogue state in this increment.
+
+### Dialogue structure
+
+Represent each conversation as a script with an ID, a start-node ID, and a map of nodes. Each node contains one NPC line and zero to four player choices. A choice contains its displayed text and either a `next` node ID or an `end` marker. A final NPC node can have no choices and be marked as ended; the existing close action then dismisses the panel. Seed the first scripts with the existing generic lines so the current dialogue content is retained.
+
+Example shape:
+
+```js
+{
+  id: 'walk-chat',
+  start: 'greeting',
+  nodes: {
+    greeting: {
+      npc: 'Nice day for a walk.',
+      choices: [
+        { text: 'Yeah, it is.', next: 'weather-reply' },
+        { text: 'Know a good place for coffee?', next: 'coffee-reply' },
+        { text: 'I should get going.', end: true }
+      ]
+    },
+    'weather-reply': { npc: 'It’s a great day to explore town.', choices: [], end: true },
+    'coffee-reply': { npc: 'There are so many good places downtown.', choices: [], end: true }
+  }
+}
+```
+
+### Runtime and controls
+
+1. On interaction, select one script for the encounter, avoiding the immediately previous script when alternatives exist, and start at its declared node.
+2. Show that node's NPC line and its choices. Selecting a choice moves to its `next` node and displays the NPC's reply and next choices. A final node leaves the panel open for the player to close.
+3. Keep the pedestrian paused and facing the player across every node. End the whole conversation—not just the current node—when the player uses the existing interaction action, presses Escape, clicks Close, walks away, or becomes unable to talk.
+4. Do not use `1`–`5` for responses: those keys already switch travel modes. Choose response-only keyboard bindings that avoid movement controls, capture them only while the dialogue is active, and show each binding beside its choice. Render each choice as a button for touch users. For a controller, let the D-pad move a highlight between choices and A select; keep X as the existing start/close action.
+
+### Helpers, validation, and tests
+
+- Add pure helpers in `npc-interactions.js` to choose a script, retrieve a node, and resolve a response into the next node or an end result.
+- Extend `npc-interaction-runtime.js` to hold the selected script and current node and expose a response-selection method. Keep pedestrian pause/resume behavior in `pedestrian-system.js` unchanged.
+- Validate scripts before use: unique IDs, an existing start node, one to four choices per interactive node, valid next-node references, and reachable ending nodes with no accidental cycles in the first version.
+- Test random script selection/no immediate repeat, each response transition, terminal choices, invalid choice indexes, and script validation. Test that response keys are handled only during a conversation and do not trigger mode changes.
+
+### Implementation increments
+
+1. Define the script schema and add a few small scripts using existing dialogue content; add and run helper/data tests.
+2. Add script/node state and response handling to the runtime, with transition tests.
+3. Extend the dialogue panel with response buttons, keyboard bindings, touch selection, and controller choice navigation; retain Escape, Close, same-action exit, and walk-away cleanup.
+4. Verify in-game that multiple branches and endings work, the pedestrian resumes walking, and the get-in behavior still works when no talk target exists.
 
 ## Scope and constraints
 
