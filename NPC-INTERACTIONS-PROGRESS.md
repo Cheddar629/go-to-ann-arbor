@@ -129,6 +129,27 @@ node --experimental-default-type=module --test Web/js/npc-interaction-runtime.te
 
 Result: syntax check passed; **24 tests passed, 0 failed**.
 
+## 2026-12-17 — Branching choices in the dialogue panel
+
+### Completed
+
+- Wired `DEFAULT_DIALOGUE_SCRIPTS` and the script helpers into `main.js`; new conversations now use the branching runtime.
+- Added accessible response buttons to the dialogue panel. Choice text is assigned with `textContent`; buttons work with mouse and touch.
+- Added response-only keyboard bindings U, I, O, and P, shown beside the available choices. They are handled only during an active conversation and do not overlap the game's movement keys, 1–5 travel modes, or existing global shortcuts.
+- Added controller D-pad navigation and A-to-select while a conversation is active. X still uses the shared start/close action. The D-pad's normal siren, radio, and zoom actions are suppressed only during the conversation; movement on the left stick remains available so walking away still ends the exchange.
+- Prevented Space on a focused response button from also triggering the player's jump/brake input; Enter and Space activate the focused response button.
+- Preserved Escape, the panel Close button, walk-away cleanup, and the existing get-in/out fallback when no talk target exists.
+- Extracted the response input mapping into `npc-dialogue-input.js` and added five focused tests for keyboard gating, available-choice limits, focused button activation, D-pad wraparound/A selection, and Space/jump separation.
+
+### Verification
+
+```sh
+sh Assets/Tools/check-js.sh Web/js/main.js Web/js/gamepad-controls.js Web/js/controllers.js Web/js/npc-dialogue-input.js
+node --experimental-default-type=module --test Web/js/npc-dialogue-input.test.mjs Web/js/npc-interaction-runtime.test.mjs Web/js/npc-interactions.test.mjs Web/js/pedestrian-conversation.test.mjs Web/js/pedestrian-system.test.mjs
+```
+
+Result: syntax check passed; **37 tests passed, 0 failed**. `git diff --check` passed. The tests cover the input decisions and runtime branches, but the DOM button rendering and full in-game flow still need browser verification.
+
 ### Remaining work
 
-Add the screen-positioned overhead dialogue marker, then verify the finished flow in-game, including the panel's small-screen placement and the existing get-in action when no talk target is available.
+Add the screen-positioned overhead dialogue marker and verify the complete branching flow in-game across keyboard, controller, and touch, including walk-away cleanup and get-in behavior with no talk target.

@@ -69,7 +69,7 @@ Example shape:
 1. On interaction, select one script for the encounter, avoiding the immediately previous script when alternatives exist, and start at its declared node.
 2. Show that node's NPC line and its choices. Selecting a choice moves to its `next` node and displays the NPC's reply and next choices. A final node leaves the panel open for the player to close.
 3. Keep the pedestrian paused and facing the player across every node. End the whole conversation—not just the current node—when the player uses the existing interaction action, presses Escape, clicks Close, walks away, or becomes unable to talk.
-4. Do not use `1`–`5` for responses: those keys already switch travel modes. Choose response-only keyboard bindings that avoid movement controls, capture them only while the dialogue is active, and show each binding beside its choice. Render each choice as a button for touch users. For a controller, let the D-pad move a highlight between choices and A select; keep X as the existing start/close action.
+4. Do not use `1`–`5` for responses: those keys already switch travel modes. Use `U`, `I`, `O`, and `P` for up to four responses; these keys do not overlap movement or existing global shortcuts. Capture them only while the dialogue is active and show each binding beside its choice. Render each choice as a button for touch users. For a controller, let the D-pad move a highlight between choices and A select; keep X as the existing start/close action. Enter and Space activate a focused response button, with Space kept out of the player's jump/brake input while a choice button has focus.
 
 ### Helpers, validation, and tests
 
@@ -82,7 +82,7 @@ Example shape:
 
 1. Define the script schema and add a few small scripts using existing dialogue content; add and run helper/data tests.
 2. Add script/node state and response handling to the runtime, with transition tests.
-3. Extend the dialogue panel with response buttons, keyboard bindings, touch selection, and controller choice navigation; retain Escape, Close, same-action exit, and walk-away cleanup.
+3. Extend the dialogue panel with response buttons, keyboard bindings, touch selection, and controller choice navigation; retain Escape, Close, same-action exit, and walk-away cleanup. (Implemented in the 2026-12-17 input/UI increment; in-game verification remains.)
 4. Verify in-game that multiple branches and endings work, the pedestrian resumes walking, and the get-in behavior still works when no talk target exists.
 
 ## Scope and constraints

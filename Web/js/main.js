@@ -88,8 +88,20 @@ import { buildPools } from './pools.js';
 import { buildOutdoorSeating } from './outdoor-seating.js';
 import { setStreetLife } from './street-life.js';
 import { setSitSpots } from './pedestrian-system.js';
-import { chooseDialogueLine, findTalkTarget } from './npc-interactions.js';
+import {
+  chooseDialogueScript,
+  DEFAULT_DIALOGUE_SCRIPTS,
+  findTalkTarget,
+  getDialogueNode,
+  resolveDialogueChoice,
+  validateDialogueScripts
+} from './npc-interactions.js';
 import { createNpcInteractionRuntime } from './npc-interaction-runtime.js';
+import {
+  getNpcDialogueKeyboardAction,
+  nextNpcDialogueChoiceIndex,
+  NPC_DIALOGUE_RESPONSE_KEYS
+} from './npc-dialogue-input.js';
 import { buildBallDiamonds } from './ball-diamonds.js';
 import { buildFootballFields } from './football-fields.js';
 import { buildBleachers } from './bleachers.js';
@@ -1584,7 +1596,9 @@ async function initApp() {
   const npcDialoguePanel = document.getElementById('npc-dialogue-panel');
   const npcDialogueSpeaker = document.getElementById('npc-dialogue-speaker');
   const npcDialogueLine = document.getElementById('npc-dialogue-line');
+  const npcDialogueChoices = document.getElementById('npc-dialogue-choices');
   const npcDialogueClose = document.getElementById('npc-dialogue-close');
+  let npcDialogueChoiceIndex = 0;
   const gamepadControls = new GamepadControls(controllerManager, cameraSystem, {
     onCycleMode: (step) => {
       const modes = ['person', 'car', 'cyclist', 'helicopter', 'kayak'];
@@ -1596,6 +1610,9 @@ async function initApp() {
     onCloseMap: () => mapSystem.toggleFullMap(false),
     onMapInput: (input, dt) => mapSystem.gamepad(input, dt),
     onRadio: (dir) => carRadio.tune(dir),
+    isDialogueActive: () => Boolean(npcInteraction.activeConversation),
+    onDialogueMove: (step) => moveNpcDialogueChoice(step),
+    onDialogueSelect: () => selectNpcDialogueChoice(),
     // B, as B on the keyboard (not over the map): the horn, or the bicycle's bell
     onHorn: () => { if (!mapSystem.isFullMapOpen) audioSystem.honk(controllerManager.getActiveEntity()); },
     // the pad's up, as L: a cruiser's or the ambulance's lights and siren
@@ -1723,7 +1740,11 @@ async function initApp() {
     getPlayer: () => controllerManager.entities.person,
     canPlayerTalk,
     findTalkTarget,
-    chooseDialogueLine: (previous) => chooseDialogueLine(undefined, previous),
+    dialogueScripts: DEFAULT_DIALOGUE_SCRIPTS,
+    chooseDialogueScript,
+    getDialogueNode,
+    resolveDialogueChoice,
+    validateDialogueScripts,
     beginPlayerConversation: (pedestrian) => trafficSystem.beginPlayerConversation?.(pedestrian) ?? false,
     endPlayerConversation: (pedestrian) => trafficSystem.endPlayerConversation?.(pedestrian),
     showDialogue: (notice, conversation) => {
@@ -1731,6 +1752,7 @@ async function initApp() {
       npcDialoguePanel.dataset.notice = notice;
       if (npcDialogueSpeaker) npcDialogueSpeaker.textContent = 'Pedestrian';
       if (npcDialogueLine) npcDialogueLine.textContent = conversation?.line ?? '';
+      renderNpcDialogueChoices(conversation?.choices);
       npcDialoguePanel.hidden = false;
       positionNpcDialogue();
       npcDialoguePanel.focus({ preventScroll: true });
@@ -1739,10 +1761,53 @@ async function initApp() {
       if (npcDialoguePanel?.dataset.notice === notice) {
         npcDialoguePanel.hidden = true;
         delete npcDialoguePanel.dataset.notice;
+        npcDialogueChoices?.replaceChildren();
+        npcDialogueChoiceIndex = 0;
       }
     }
   });
   npcDialogueClose?.addEventListener('click', () => npcInteraction.endConversation());
+
+  function renderNpcDialogueChoices(choices = []) {
+    if (!npcDialogueChoices) return;
+    npcDialogueChoiceIndex = 0;
+    npcDialogueChoices.replaceChildren();
+    choices.forEach((choice, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'npc-dialogue-choice';
+      button.dataset.choiceIndex = String(index);
+      button.setAttribute('aria-pressed', String(index === npcDialogueChoiceIndex));
+      const responseKey = NPC_DIALOGUE_RESPONSE_KEYS[index];
+      if (responseKey) button.setAttribute('aria-keyshortcuts', responseKey.label);
+
+      const key = document.createElement('kbd');
+      key.className = 'npc-dialogue-choice-key';
+      key.textContent = responseKey?.label ?? '';
+      key.hidden = !responseKey;
+      const text = document.createElement('span');
+      text.textContent = choice.text;
+      button.append(key, text);
+      button.addEventListener('click', () => npcInteraction.selectResponse(index));
+      npcDialogueChoices.append(button);
+    });
+  }
+
+  function moveNpcDialogueChoice(step) {
+    const buttons = npcDialogueChoices?.querySelectorAll('.npc-dialogue-choice');
+    if (!buttons?.length || !step) return;
+    npcDialogueChoiceIndex = nextNpcDialogueChoiceIndex(npcDialogueChoiceIndex, buttons.length, step);
+    buttons.forEach((button, index) => {
+      button.setAttribute('aria-pressed', String(index === npcDialogueChoiceIndex));
+      button.classList.toggle('selected', index === npcDialogueChoiceIndex);
+    });
+  }
+
+  function selectNpcDialogueChoice(index = npcDialogueChoiceIndex) {
+    if (index < 0 || index >= (npcInteraction.activeConversation?.choices?.length ?? 0)) return;
+    npcInteraction.selectResponse(index);
+  }
+
   // Lamp: a police cruiser's or the ambulance's lights and siren (controllers.js setSiren), L, the pad's up or the
   // touch siren button: on and off while the player drives one, off as they get out or take another (syncSiren, each
   // frame), never saved. Traffic ahead pulls over for it and the police leave a speeding siren be (traffic.js)
@@ -3038,6 +3103,20 @@ async function initApp() {
       e.preventDefault();
       npcInteraction.endConversation();
       return;
+    }
+    if (npcInteraction.activeConversation) {
+      const choiceButton = e.target?.closest?.('.npc-dialogue-choice');
+      const action = getNpcDialogueKeyboardAction({
+        code: e.code,
+        active: true,
+        choiceCount: npcInteraction.activeConversation.choices?.length ?? 0,
+        focusedChoiceIndex: choiceButton ? Number(choiceButton.dataset.choiceIndex) : null
+      });
+      if (action) {
+        e.preventDefault();
+        selectNpcDialogueChoice(action.index);
+        return;
+      }
     }
     switch (e.code) {
       case 'Digit1':
