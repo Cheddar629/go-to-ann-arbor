@@ -110,6 +110,25 @@ node --experimental-default-type=module --test Web/js/npc-interactions.test.mjs
 
 Result: syntax check passed; **15 tests passed, 0 failed**.
 
+## 2026-12-17 — Runtime branch state and response handling
+
+### Completed
+
+- Extended `createNpcInteractionRuntime` with optional branching-script dependencies. When configured with validated script data, a conversation stores its selected script, current node, NPC line, and choices.
+- Added `selectResponse(index)`: valid choices advance to the next node and display its NPC line; an end choice closes the conversation and releases the pedestrian. Invalid indexes leave the current node unchanged. A terminal NPC node remains open for the usual close action.
+- The runtime remembers the previous script and avoids starting it again when another script is available.
+- Kept `main.js` on the existing flat-line path for now; the branch state is not yet connected to response inputs or choice buttons.
+- Added runtime tests for multi-node transitions, terminal nodes, invalid responses, script non-repeat, and rejecting invalid script data.
+
+### Verification
+
+```sh
+sh Assets/Tools/check-js.sh Web/js/npc-interaction-runtime.js Web/js/npc-interactions.js
+node --experimental-default-type=module --test Web/js/npc-interaction-runtime.test.mjs Web/js/npc-interactions.test.mjs
+```
+
+Result: syntax check passed; **24 tests passed, 0 failed**.
+
 ### Remaining work
 
 Add the screen-positioned overhead dialogue marker, then verify the finished flow in-game, including the panel's small-screen placement and the existing get-in action when no talk target is available.

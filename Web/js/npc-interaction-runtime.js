@@ -6,6 +6,11 @@ export function createNpcInteractionRuntime({
   canPlayerTalk,
   findTalkTarget,
   chooseDialogueLine,
+  dialogueScripts = null,
+  chooseDialogueScript,
+  getDialogueNode,
+  resolveDialogueChoice,
+  validateDialogueScripts,
   beginPlayerConversation,
   endPlayerConversation,
   showDialogue,
@@ -15,6 +20,15 @@ export function createNpcInteractionRuntime({
   let talkTarget = null;
   let activeConversation = null;
   let previousLine = null;
+  let previousScriptId = null;
+  const branchingConfigured = dialogueScripts != null || chooseDialogueScript || getDialogueNode || resolveDialogueChoice;
+  const branchingReady = branchingConfigured
+    && Array.isArray(dialogueScripts)
+    && typeof chooseDialogueScript === 'function'
+    && typeof getDialogueNode === 'function'
+    && typeof resolveDialogueChoice === 'function'
+    && typeof validateDialogueScripts === 'function'
+    && validateDialogueScripts(dialogueScripts).valid;
 
   function endConversation() {
     const session = activeConversation;
@@ -28,13 +42,47 @@ export function createNpcInteractionRuntime({
   function beginConversation() {
     const pedestrian = talkTarget?.pedestrian;
     if (!pedestrian || !canPlayerTalk()) return false;
-    const line = chooseDialogueLine(previousLine);
+    let script = null, node = null, line;
+    if (branchingConfigured) {
+      if (!branchingReady) return false;
+      script = chooseDialogueScript(dialogueScripts, previousScriptId);
+      node = script && getDialogueNode(script);
+      line = node?.npc;
+      if (typeof line !== 'string' || !line.trim()) return false;
+    } else {
+      line = chooseDialogueLine(previousLine);
+    }
     if (!line || !beginPlayerConversation(pedestrian)) return false;
-    previousLine = line;
-    const notice = `Pedestrian: ${line}`;
-    activeConversation = { pedestrian, line, notice };
-    showDialogue?.(notice, activeConversation);
+    if (script) previousScriptId = script.id;
+    else previousLine = line;
+    activeConversation = {
+      pedestrian,
+      line,
+      notice: `Pedestrian: ${line}`,
+      ...(script ? { script, scriptId: script.id, nodeId: script.start, node, choices: node.choices } : {})
+    };
+    showDialogue?.(activeConversation.notice, activeConversation);
     return true;
+  }
+
+  function selectResponse(choiceIndex) {
+    const session = activeConversation;
+    if (!session?.script) return null;
+    const transition = resolveDialogueChoice(session.script, session.nodeId, choiceIndex);
+    if (!transition) return null;
+    if (transition.type === 'end') {
+      endConversation();
+      return { type: 'end' };
+    }
+    if (transition.type !== 'node' || typeof transition.node?.npc !== 'string' || !transition.node.npc.trim()) return null;
+
+    session.nodeId = transition.nodeId;
+    session.node = transition.node;
+    session.line = transition.node.npc;
+    session.choices = transition.node.choices;
+    session.notice = `Pedestrian: ${session.line}`;
+    showDialogue?.(session.notice, session);
+    return { type: 'node', nodeId: session.nodeId, node: session.node };
   }
 
   function update() {
@@ -64,6 +112,7 @@ export function createNpcInteractionRuntime({
     get actionLabel() { return activeConversation ? 'Stop talking' : talkTarget ? 'Talk' : ''; },
     update,
     handleAction,
+    selectResponse,
     endConversation
   };
 }
