@@ -7,7 +7,19 @@ export const DEFAULT_DIALOGUE_LINES = Object.freeze([
   'Have you been down to the river lately?',
   'There’s always something happening downtown.',
   'I love this time of year in Ann Arbor.',
-  'Watch out for bikes on the trail!'
+  'Watch out for bikes on the trail!',
+  'The river trail is a nice place to slow down.',
+  'There are so many good places to grab a coffee.',
+  'I always find a new route through downtown.',
+  'The trees make this walk feel a little cooler.',
+  'It’s nice to see people out enjoying the day.',
+  'A little fresh air does wonders.',
+  'The campus paths are lovely when they’re quiet.',
+  'I could wander around town for hours.',
+  'These neighborhoods have so much character.',
+  'A walk is a good excuse to explore.',
+  'There’s always another little park to find.',
+  'Somewhere nearby smells like fresh coffee.'
 ]);
 
 // Player uses the same x/z and heading convention as controllers.js: heading 0 faces toward +z.

@@ -21,6 +21,17 @@ Use the existing contextual action for the first version: **F** on keyboard, **X
 - **`Web/index.html` and `Web/css/style.css`** — Add an initially hidden, accessible dialogue panel and style it to match the HUD. The panel should show the speaker and one short line, with a clear continue/close affordance. Set dialogue text as text, not HTML.
 - **Dialogue content** — Keep a small set of generic lines in the module for the prototype. If the content grows, move it to a data file under `Web/data/`; `Assets/Tools/` is only needed if that data must be generated from source material.
 
+### Dialogue expansion plan
+
+For the next dialogue-content increment:
+
+1. Add more short, broadly appropriate Ann Arbor lines to `DEFAULT_DIALOGUE_LINES` in `Web/js/npc-interactions.js`.
+2. Keep the existing random selection behavior and avoid repeating the immediately previous line when alternatives exist.
+3. Extend `Web/js/npc-interactions.test.mjs` to cover selection from the expanded pool and the no-immediate-repeat behavior.
+4. Run the JavaScript syntax check and NPC interaction tests, then record the change in `NPC-INTERACTIONS-PROGRESS.md`.
+
+Keep the current flat string array for this increment; it requires no `main.js`, pedestrian-system, or dialogue-panel changes. If lines later need to vary by location, weather, or character identity, switch to grouped dialogue data, potentially in `Web/data/`.
+
 ## Scope and constraints
 
 The current pedestrians are procedural crowd agents: they already walk, sit, and sometimes converse with each other, but they do not have stable identities. The prototype should therefore offer short ambient exchanges and avoid promises of persistent character state. It should only start conversations while the player is on foot, release the pedestrian cleanly when the panel closes, and avoid interfering with the crowd's existing conversations or route logic. A named, persistent NPC cast can be designed later with authored locations and dialogue data.

@@ -75,6 +75,23 @@ node --experimental-default-type=module --test Web/js/npc-interaction-runtime.te
 
 Result: JS syntax check passed, **21 tests passed, 0 failed**, and the HTML parser accepted `Web/index.html`. The runtime tests exercise the controller called by `main.js`, but do not boot the browser game or visually verify the panel; an in-game check is still needed.
 
+## 2026-12-17 — Expanded ambient dialogue pool
+
+### Completed
+
+- Expanded `DEFAULT_DIALOGUE_LINES` from 6 to 18 short, generic Ann Arbor lines. The existing random selection and no-immediate-repeat behavior is unchanged.
+- Added a test confirming the default pool has distinct, non-empty lines and that selecting with any current line as the previous line returns a different entry.
+- Added a deterministic selection test that asserts each of the 12 new dialogue suggestions is still present and can be selected from the default pool.
+
+### Verification
+
+```sh
+sh Assets/Tools/check-js.sh Web/js/npc-interactions.js
+node --experimental-default-type=module --test Web/js/npc-interactions.test.mjs
+```
+
+Result: syntax check passed; **10 tests passed, 0 failed**.
+
 ### Remaining work
 
 Add the screen-positioned overhead dialogue marker, then verify the finished flow in-game, including the panel's small-screen placement and the existing get-in action when no talk target is available.
